@@ -65,6 +65,10 @@ The suite also runs under the race detector during local validation.
 
 ## Remaining work before claiming v1.0
 
+See the [v1 readiness checklist](v1-readiness.md) for the proposed compatibility
+boundary, current evidence and release gates. Items below are not implicitly
+complete merely because a CI matrix or additional tests have been added.
+
 - Confirm supported Go versions and cross-platform behavior in a broader test
   matrix, beyond cross-compiling release binaries.
 - Define behavior for custom build tags and platform-specific injector variants.

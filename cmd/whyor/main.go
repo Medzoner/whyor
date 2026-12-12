@@ -40,6 +40,9 @@ func runWithWriters(args []string, out, diagnostic io.Writer) error {
 		return fmt.Errorf("%s", usage)
 	}
 	cmd, rest := args[0], args[1:]
+	if err := validateArgs(cmd, rest); err != nil {
+		return err
+	}
 	switch cmd {
 	case "init":
 		return runInit(rest, out)

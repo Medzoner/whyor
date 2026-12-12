@@ -4,6 +4,17 @@ Notable changes are recorded here starting with v0.8.0. Earlier releases are
 available in the [GitHub release history](https://github.com/Medzoner/whyor/releases).
 whyor is pre-1.0; review release notes before upgrading.
 
+## [Unreleased]
+
+### v1 readiness
+
+- Validate CLI options and argument counts before loading packages or creating
+  files; reject empty arguments and misplaced or repeated flags.
+- Test repeated generation with fresh package loads and reused ASTs.
+- Configure native Linux, macOS and Windows CI tests, with race checks on Linux.
+  Remote platform results remain to be verified.
+- Document a proposed v1 compatibility boundary and explicit release gates.
+
 ## [v0.12.1]
 
 ### Linting

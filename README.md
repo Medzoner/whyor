@@ -335,6 +335,12 @@ Package patterns default to `./...`.
 | `whyor show -f json ./...` | Export a versioned document containing all matching injectors. |
 | `whyor init ./internal/app` | Create a declaration skeleton without overwriting `wire.go`. |
 
+Options must precede package patterns: `gen -w` and `show -f FORMAT` are the
+supported option forms. Unknown, repeated or misplaced options and empty
+arguments are rejected before loading packages or writing files. `init` accepts
+at most one directory. To name a directory beginning with `-`, use `./-name`.
+Go tool flags such as `-tags` are not forwarded by the CLI.
+
 ### Understand your dependency graph
 
 ```text

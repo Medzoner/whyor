@@ -12,11 +12,8 @@ import (
 
 func TestOutputFilesystemErrorsPreserveCauses(t *testing.T) {
 	dir := t.TempDir()
-	file := filepath.Join(dir, "not-a-directory")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, err := readOutput(filepath.Join(file, genFile))
+	// An embedded NUL is invalid on Windows and Unix.
+	_, err := readOutput(filepath.Join(dir, "invalid\x00path"))
 	var pathErr *os.PathError
 	if !errors.As(err, &pathErr) || !strings.Contains(err.Error(), "inspect generated file") {
 		t.Fatalf("missing inspection cause/context: %v", err)
@@ -111,6 +108,47 @@ func TestGenerationValidatesAllPackagesBeforeWriting(t *testing.T) {
 	for _, name := range []string{"a", "b"} {
 		if _, err := os.Stat(filepath.Join(dir, name, genFile)); !os.IsNotExist(err) {
 			t.Fatalf("output written before all graphs were validated: %s %v", name, err)
+		}
+	}
+}
+
+func TestRemovingInjectorDoesNotDeleteOrReportOrphanOutput(t *testing.T) {
+	dir, err := os.MkdirTemp("testdata", "orphan-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Errorf("remove fixture: %v", err)
+		}
+	})
+	for name, source := range map[string]string{
+		"app.go": "package x\ntype A struct{}\nfunc New() *A { return &A{} }\n",
+		"wire.go": "//go:build whyor\n\npackage x\nimport \"github.com/Medzoner/whyor\"\n" +
+			"func Init() *A { panic(whyor.Build(New)) }\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	patterns := []string{"./internal/gen/testdata/" + filepath.Base(dir)}
+	if _, err := Run("../..", patterns, true); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(filepath.Join(dir, genFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "wire.go")); err != nil {
+		t.Fatal(err)
+	}
+	for _, write := range []bool{false, true} {
+		if paths, err := Run("../..", patterns, write); err != nil || len(paths) != 0 {
+			t.Fatalf("write=%v: paths=%v, error=%v", write, paths, err)
+		}
+		after, err := os.ReadFile(filepath.Join(dir, genFile))
+		if err != nil || !bytes.Equal(before, after) {
+			t.Fatalf("orphan output was changed: %v", err)
 		}
 	}
 }

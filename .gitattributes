@@ -1,0 +1,2 @@
+# The generator checks the ownership header and freshness byte for byte.
+whyor_gen.go text eol=lf
