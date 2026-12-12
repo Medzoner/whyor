@@ -81,6 +81,46 @@ and deadline semantics. Keeping `func()` preserves the legacy behavior.
 - Errors carry a position and often a hint, for example
   `hint: *PG implements Store: add whyor.Bind[Store, *PG]()`.
 
+## Make hidden dependencies explicit
+
+Changing `Bind` does not change what a provider does. For example, a store
+constructor can read a process-wide database pool without declaring it:
+
+```go
+func NewStore() *Store {
+	return &Store{db: globalDB}
+}
+```
+
+Both Wire and whyor see a provider with no inputs. Generated wiring can show
+the call to `NewStore()`, but it does not detect the global read inside it.
+Make the pool a constructor parameter instead:
+
+```go
+func NewStore(db *sql.DB) *Store {
+	return &Store{db: db}
+}
+```
+
+If startup already owns the pool, accept it as an injector input. In the
+`//go:build whyor` file:
+
+```go
+func InitStore(db *sql.DB) *Store {
+	panic(whyor.Build(NewStore))
+}
+```
+
+The generated injector passes `db` to `NewStore`. Startup can still share
+the same pool across components and remains responsible for closing it.
+Tests can pass their own pool without reassigning a process global.
+
+For a gradual migration, let startup call `InitStore(globalDB)` temporarily.
+That keeps the global read at the composition boundary while you migrate
+providers one at a time. Once startup can pass the pool directly, remove the
+global. Run `whyor gen` for the injector package and rerun its tests after
+changing the signatures.
+
 ## Checklist
 
 1. Replace the import and the build tag (`wireinject` → `whyor`).
