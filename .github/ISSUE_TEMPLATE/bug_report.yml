@@ -12,7 +12,7 @@ body:
     attributes:
       label: Go version
       description: Paste the output of go version. Also mention the Go version used to build whyor if different.
-      placeholder: go version go1.27.1 linux/amd64
+      placeholder: go version go1.27.5 linux/amd64
     validations:
       required: true
   - type: input
@@ -20,7 +20,7 @@ body:
     attributes:
       label: whyor version
       description: Release tag, installed version, or source commit.
-      placeholder: v0.11.0
+      placeholder: v0.13.0
     validations:
       required: true
   - type: textarea
