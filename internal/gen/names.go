@@ -41,7 +41,7 @@ func (r *resolver) valueName(b *binding) string {
 		base = strings.TrimPrefix(b.fn.Name(), "New")
 	}
 	name := lowerFirst(base)
-	if name == "" || !token.IsIdentifier(name) && !token.IsKeyword(name) {
+	if name == "" || name == "_" || !token.IsIdentifier(name) && !token.IsKeyword(name) {
 		return r.localName("value")
 	}
 	if pkg == nil || !r.nameReserved(name) && !r.f.imported[name] {

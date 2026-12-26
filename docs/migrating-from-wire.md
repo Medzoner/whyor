@@ -33,8 +33,19 @@ Check these points yourself:
 
 - `wire.Struct(new(T), "*")` also fills unexported fields of a local struct.
   whyor fills exported fields only, and `migrate` notes each occurrence.
+- Wire evaluates `wire.Value` once per program; whyor evaluates it at each
+  injector call. Use a package-level variable to share mutable state.
+- `wire.FieldsOf(new(*T), "F")` also provides `*F`. whyor provides `F` only.
+- Sets exported by a library that still uses Wire cannot be read. List their
+  providers in your own `whyor.Set`.
 - Wire rejects unused providers in `gen`. Run `whyor unused ./...` for that.
 - If `go.work` lists a Go version below 1.26.0, run `go work use`.
+
+Checked in December 2026 on public projects, without manual edits to the
+declarations: [kratos-layout](https://github.com/go-kratos/kratos-layout)
+(`59ad406`) and [gin-admin](https://github.com/LyricTian/gin-admin) (`2287d87`)
+convert, generate and build. The [Go CDK samples](https://github.com/google/go-cloud)
+(`af599b8`) do not generate, because the library exports Wire sets.
 
 The rest of this guide explains the mapping, or how to convert by hand.
 

@@ -192,3 +192,32 @@ func TestLowerFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestAwkwardNamesCompile(t *testing.T) {
+	pattern, _ := fixture(t, map[string]string{
+		"app.go": "package x\n\nfunc NewJSON() int { return 1 }\n\nfunc New_() string { return \"\" }\n",
+		"wire.go": `//go:build whyor
+
+package x
+
+import (
+	j "encoding/json"
+
+	"github.com/Medzoner/whyor"
+)
+
+func InitJSON() int { panic(whyor.Build(NewJSON)) }
+
+func InitBlank() string { panic(whyor.Build(New_)) }
+
+func Init() func() ([]byte, error) {
+	panic(whyor.Build(whyor.Value(func() ([]byte, error) { json2 := 0; return j.Marshal(json2) })))
+}
+`,
+		"app_test.go": "package x\n\nimport \"testing\"\n\nfunc TestInit(t *testing.T) {\n\tif b, err := Init()(); err != nil || string(b) != \"0\" {\n\t\tt.Fatal(b, err)\n\t}\n}\n",
+	})
+	if _, err := Run("../..", []string{pattern}, true); err != nil {
+		t.Fatal(err)
+	}
+	goTest(t, pattern)
+}

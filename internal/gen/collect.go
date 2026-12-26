@@ -176,6 +176,13 @@ func (c *collector) collectCall(v *ast.CallExpr, p *packages.Package, at token.P
 	case "Value":
 		return c.collectValue(targs, v, p, at)
 	}
+	return unsupportedCall(v, at)
+}
+
+func unsupportedCall(v *ast.CallExpr, at token.Position) error {
+	if id := functionIdent(v.Fun); id != nil && id.Name == "NewSet" {
+		return fmt.Errorf("%s: this set is declared with Wire; list its providers in a whyor.Set, or migrate its package", at)
+	}
 	return fmt.Errorf("%s: unsupported provider expression", at)
 }
 
@@ -299,6 +306,7 @@ func (f *file) valueExpr(x ast.Expr, p *packages.Package) (string, error) {
 		name string
 	}
 	var renamed []rename
+	declared := declaredNames(p.TypesInfo, x)
 	defer func() {
 		for _, r := range renamed {
 			r.id.Name = r.name
@@ -311,6 +319,9 @@ func (f *file) valueExpr(x ast.Expr, p *packages.Package) (string, error) {
 				if pn, ok := p.TypesInfo.Uses[id].(*types.PkgName); ok {
 					renamed = append(renamed, rename{id, id.Name})
 					id.Name = f.qual(pn.Imported())
+					if declared[id.Name] {
+						err = fmt.Errorf("%s: Value expression declares %s, which hides an import of the generated file; rename it", p.Fset.Position(v.Pos()), id.Name)
+					}
 					return false
 				}
 			}

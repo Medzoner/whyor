@@ -42,6 +42,7 @@ func newFile(pkg *packages.Package, decls map[token.Pos]varDecl) *file {
 		f.reserved[name] = true
 	}
 	for _, source := range pkg.Syntax {
+		f.reserveValueNames(source)
 		for _, d := range source.Decls {
 			fd, ok := d.(*ast.FuncDecl)
 			if !ok || buildCall(pkg.TypesInfo, fd) == nil {
@@ -62,6 +63,35 @@ func (f *file) bytes() []byte {
 	b.WriteString(f.importBlock())
 	b.Write(f.body.Bytes())
 	return b.Bytes()
+}
+
+// reserveValueNames keeps import aliases distinct from the names declared
+// inside Value expressions, whose closures are copied to the output.
+func (f *file) reserveValueNames(source *ast.File) {
+	ast.Inspect(source, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if name, _ := api(f.pkg.TypesInfo, call.Fun); name != "Value" {
+			return true
+		}
+		for _, arg := range call.Args {
+			maps.Copy(f.reserved, declaredNames(f.pkg.TypesInfo, arg))
+		}
+		return true
+	})
+}
+
+func declaredNames(info *types.Info, x ast.Expr) map[string]bool {
+	names := map[string]bool{}
+	ast.Inspect(x, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && info.Defs[id] != nil {
+			names[id.Name] = true
+		}
+		return true
+	})
+	return names
 }
 
 // importBlock lists standard packages first, as gofmt users group them.

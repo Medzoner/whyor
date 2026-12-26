@@ -26,13 +26,12 @@ func split(path string, original []byte, out rewritten, name string) (rewritten,
 	}
 	var body, rest bytes.Buffer
 	last := 0
-	for _, d := range file.Decls {
-		if !movable(d, name) {
-			continue
-		}
-		start, end := fset.Position(declStart(d)).Offset, fset.Position(d.End()).Offset
+	for _, c := range movable(file, name) {
+		start, end := fset.Position(c.start).Offset, fset.Position(c.end).Offset
 		rest.Write(out.main[last:start])
+		body.WriteString(c.prefix)
 		body.Write(out.main[start:end])
+		body.WriteString(c.suffix)
 		body.WriteString("\n\n")
 		last = end
 	}
@@ -80,26 +79,103 @@ func anyTrue(m map[string]bool) bool {
 	return false
 }
 
-func declStart(d ast.Decl) token.Pos {
-	switch v := d.(type) {
-	case *ast.FuncDecl:
-		if v.Doc != nil {
-			return v.Doc.Pos()
-		}
-	case *ast.GenDecl:
-		if v.Doc != nil {
-			return v.Doc.Pos()
-		}
-	}
-	return d.Pos()
+// chunk is a declaration to move. prefix and suffix restore the
+// keyword of a specification taken out of a group.
+type chunk struct {
+	start, end token.Pos
+	prefix     string
+	suffix     string
 }
 
-// movable reports whether d is neither an import nor a whyor declaration.
-func movable(d ast.Decl, name string) bool {
-	if gd, ok := d.(*ast.GenDecl); ok && gd.Tok == token.IMPORT {
-		return false
+// movable returns the declarations that do not depend on the whyor API.
+func movable(file *ast.File, name string) []chunk {
+	bound := boundVars(file, name)
+	var chunks []chunk
+	for _, d := range file.Decls {
+		if fd, ok := d.(*ast.FuncDecl); ok && !selectors(fd)[name] {
+			chunks = append(chunks, withComments(fd, fd.Doc, nil))
+		}
+		if gd, ok := d.(*ast.GenDecl); ok && gd.Tok != token.IMPORT {
+			chunks = append(chunks, movableSpecs(gd, bound)...)
+		}
 	}
-	return !selectors(d)[name]
+	return chunks
+}
+
+func movableSpecs(gd *ast.GenDecl, bound map[*ast.ValueSpec]bool) []chunk {
+	var chunks []chunk
+	var comment *ast.CommentGroup
+	for _, s := range gd.Specs {
+		v, ok := s.(*ast.ValueSpec)
+		if !ok || gd.Tok != token.VAR {
+			continue
+		}
+		comment = v.Comment
+		if bound[v] {
+			continue
+		}
+		c := withComments(v, v.Doc, v.Comment)
+		c.prefix, c.suffix = "var (\n", "\n)"
+		chunks = append(chunks, c)
+	}
+	if gd.Tok != token.VAR || len(chunks) == len(gd.Specs) {
+		if gd.Lparen.IsValid() {
+			comment = nil
+		}
+		return []chunk{withComments(gd, gd.Doc, comment)}
+	}
+	return chunks
+}
+
+func withComments(n ast.Node, doc, trailing *ast.CommentGroup) chunk {
+	c := chunk{start: n.Pos(), end: n.End()}
+	if doc != nil {
+		c.start = doc.Pos()
+	}
+	if trailing != nil {
+		c.end = trailing.End()
+	}
+	return c
+}
+
+// boundVars returns the variables using the whyor API, directly or through
+// another such variable.
+func boundVars(file *ast.File, name string) map[*ast.ValueSpec]bool {
+	var specs []*ast.ValueSpec
+	for _, d := range file.Decls {
+		gd, ok := d.(*ast.GenDecl)
+		if !ok || gd.Tok != token.VAR {
+			continue
+		}
+		for _, s := range gd.Specs {
+			specs = append(specs, s.(*ast.ValueSpec))
+		}
+	}
+	bound := map[*ast.ValueSpec]bool{}
+	names := map[string]bool{name: true}
+	for grown := true; grown; {
+		grown = false
+		for _, s := range specs {
+			if bound[s] || !uses(s, names) {
+				continue
+			}
+			bound[s], grown = true, true
+			for _, id := range s.Names {
+				names[id.Name] = true
+			}
+		}
+	}
+	return bound
+}
+
+func uses(n ast.Node, names map[string]bool) bool {
+	found := false
+	ast.Inspect(n, func(n ast.Node) bool {
+		id, ok := n.(*ast.Ident)
+		found = found || ok && names[id.Name]
+		return !found
+	})
+	return found
 }
 
 func onlyWhyorTag(file *ast.File) bool {

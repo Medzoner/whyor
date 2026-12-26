@@ -21,7 +21,10 @@ const (
 	whyorTag = "whyor"
 )
 
-var wireTagWord = regexp.MustCompile(`\bwireinject\b`)
+var (
+	wireTagWord = regexp.MustCompile(`\bwireinject\b`)
+	wireSkipKey = regexp.MustCompile(`(^|\s)wire:"-"`)
+)
 
 // rewritten holds the new content of one source file. helpers is nil unless
 // declarations had to leave the tagged file.
@@ -83,7 +86,10 @@ func rewrite(path string, src []byte) (rewritten, error) {
 }
 
 func (r *rewriter) apply() []byte {
-	slices.SortFunc(r.edits, func(a, b edit) int { return cmp.Compare(a.start, b.start) })
+	// An insertion goes before the replacement starting at the same offset.
+	slices.SortStableFunc(r.edits, func(a, b edit) int {
+		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(a.end, b.end))
+	})
 	var out []byte
 	last := 0
 	for _, e := range r.edits {
@@ -239,7 +245,7 @@ func (r *rewriter) fieldTag(f *ast.Field) {
 	if err != nil || reflect.StructTag(tag).Get("wire") != "-" {
 		return
 	}
-	tag = strings.Replace(tag, `wire:"-"`, `whyor:"-"`, 1)
+	tag = wireSkipKey.ReplaceAllString(tag, `${1}whyor:"-"`)
 	r.replace(f.Tag.Pos(), f.Tag.End(), fmt.Sprintf("`%s`", tag))
 }
 
@@ -257,13 +263,15 @@ func (r *rewriter) call(call *ast.CallExpr, sel *ast.SelectorExpr) {
 		r.rename(sel, "Set")
 	case "Value":
 		r.rename(sel, "Value")
+		r.sharedValue(call)
 	case "InterfaceValue":
 		r.marker(call, "Value", 2)
+		r.sharedValue(call)
 	case "FieldsOf":
 		r.marker(call, api, 2)
 	case "Struct":
 		r.marker(call, api, 2)
-		if len(call.Args) == 2 && r.text(call.Args[1]) == `"*"` {
+		if len(call.Args) == 2 && r.text(call.Args[1]) == `"*"` && r.localType(call.Args[0]) {
 			r.note(call.Pos(), `Struct "*" fills only exported fields in whyor; check that the struct has no injected unexported field`)
 		}
 	case "Bind":
@@ -271,6 +279,27 @@ func (r *rewriter) call(call *ast.CallExpr, sel *ast.SelectorExpr) {
 	default:
 		r.problem(call.Pos(), "unsupported call to wire.%s", api)
 	}
+}
+
+// sharedValue notes values whose identity Wire shares between injector calls.
+func (r *rewriter) sharedValue(call *ast.CallExpr) {
+	if len(call.Args) == 0 {
+		return
+	}
+	if _, literal := call.Args[len(call.Args)-1].(*ast.BasicLit); !literal {
+		r.note(call.Pos(), "Wire evaluates this value once per program, whyor at each injector call; use a package-level variable to share mutable state")
+	}
+}
+
+// localType reports whether arg is new(T) with T declared in this package.
+// Wire could not fill unexported fields of another package either.
+func (r *rewriter) localType(arg ast.Expr) bool {
+	call, ok := arg.(*ast.CallExpr)
+	if !ok || len(call.Args) != 1 {
+		return false
+	}
+	_, ok = call.Args[0].(*ast.Ident)
+	return ok
 }
 
 func (r *rewriter) rename(sel *ast.SelectorExpr, api string) {
