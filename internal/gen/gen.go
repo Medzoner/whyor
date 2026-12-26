@@ -26,19 +26,44 @@ const (
 // generates their injectors. It returns the files that are new or changed;
 // they are written to disk only if write is true.
 func Run(dir string, patterns []string, write bool) ([]string, error) {
-	pkgs, decls, err := load(dir, patterns)
+	outputs, err := plan(loadFast, dir, patterns)
+	if err != nil {
+		// Export data lacks exact columns and some source diagnostics. A full
+		// source load decides whether this is an error, and reports it precisely.
+		outputs, err = plan(load, dir, patterns)
+	}
 	if err != nil {
 		return nil, err
 	}
+	changed := make([]string, len(outputs))
+	for i, output := range outputs {
+		changed[i] = output.path
+	}
+	sort.Strings(changed)
+	if !write {
+		return changed, nil
+	}
+	for _, output := range outputs {
+		if err := output.write(); err != nil {
+			return nil, err
+		}
+	}
+	return changed, nil
+}
 
-	var changed []string
+// plan returns the outputs that differ from disk, without writing them.
+func plan(loader loader, dir string, patterns []string) ([]outputFile, error) {
+	pkgs, decls, err := loader(dir, patterns)
+	if err != nil {
+		return nil, err
+	}
 	var outputs []outputFile
 	for _, pkg := range pkgs {
 		src, err := generate(pkg, decls, options{})
-		if err != nil || src == nil {
-			if err != nil {
-				return nil, err
-			}
+		if err != nil {
+			return nil, err
+		}
+		if src == nil {
 			continue
 		}
 		out := filepath.Join(filepath.Dir(pkg.Fset.Position(pkg.Syntax[0].Pos()).Filename), genFile)
@@ -49,18 +74,9 @@ func Run(dir string, patterns []string, write bool) ([]string, error) {
 		if bytes.Equal(old, src) {
 			continue
 		}
-		changed = append(changed, out)
 		outputs = append(outputs, outputFile{path: out, source: src})
 	}
-	if write {
-		for _, output := range outputs {
-			if err := output.write(); err != nil {
-				return nil, err
-			}
-		}
-	}
-	sort.Strings(changed)
-	return changed, nil
+	return outputs, nil
 }
 
 // Show returns the matching injectors' dependency graphs as tree, mermaid, dot or JSON.
@@ -89,30 +105,6 @@ func Show(dir string, patterns []string, format string) (string, error) {
 		return string(data) + "\n", nil
 	}
 	return out.String(), nil
-}
-
-// load type-checks the packages (with the "whyor" tag) and indexes their sets.
-func load(dir string, patterns []string) ([]*packages.Package, map[token.Pos]varDecl, error) {
-	pkgs, err := packages.Load(&packages.Config{
-		Mode: packages.NeedName | packages.NeedSyntax | packages.NeedTypes |
-			packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
-		Dir:        dir,
-		BuildFlags: []string{"-tags=whyor"},
-	}, patterns...)
-	if err != nil {
-		return nil, nil, fmt.Errorf("load Go packages %q in %s: %w", patterns, dir, err)
-	}
-	decls := map[token.Pos]varDecl{}
-	var loadErr error
-	packages.Visit(pkgs, nil, func(p *packages.Package) {
-		if loadErr == nil && len(p.Errors) > 0 {
-			loadErr = fmt.Errorf("type-check package %s: %w", p.PkgPath, p.Errors[0])
-		}
-		for _, f := range p.Syntax {
-			indexVars(p, f, decls)
-		}
-	})
-	return pkgs, decls, loadErr
 }
 
 // Unused lists the providers named in an injector that no injector calls.

@@ -6,14 +6,48 @@ whyor is pre-1.0; review release notes before upgrading.
 
 ## [Unreleased]
 
-### v1 readiness
+## [v0.13.0]
 
-- Validate CLI options and argument counts before loading packages or creating
-  files; reject empty arguments and misplaced or repeated flags.
-- Test repeated generation with fresh package loads and reused ASTs.
-- Configure native Linux, macOS and Windows CI tests, with race checks on Linux.
-  Remote platform results remain to be verified.
-- Document a proposed v1 compatibility boundary and explicit release gates.
+### Added
+
+- `whyor migrate` converts `google/wire` and `goforj/wire` declarations. It is a
+  dry run by default; `-w` applies the plan. Unsupported constructs are all
+  reported before anything is written.
+- Variadic providers and injectors: `opts ...T` is a dependency on `[]T`.
+- Release binaries carry a build provenance attestation.
+- Security policy, code of conduct, comparison with alternatives and a
+  reproducible benchmark script.
+
+### Changed
+
+- **Go 1.26 is now the minimum**, down from 1.27.1. CI tests 1.26 and 1.27.
+- `gen` and `check` read dependencies from compiler export data. With a warm
+  build cache, the benchmark takes about a fifth of google/wire's time and a
+  tenth of its memory. A cold cache makes the first run slower, since it
+  compiles dependencies. Any failure falls back to a full source load.
+- Generated local variables are named after their type or field, such as
+  `memoryStore`, instead of `v2`. Struct zero values are written `T{}`, and
+  imports have an alias only when needed.
+- CLI options and argument counts are validated before loading packages or
+  creating files. Empty, misplaced or repeated options are rejected.
+- The README is shorter; details moved to `docs/reference.md`.
+
+### Security
+
+- Release binaries are built with Go 1.27.5, which fixes GO-2026-7038 in
+  `encoding/json`. CI and releases run `govulncheck`.
+
+### Upgrade notes
+
+- Run `whyor gen ./...` and commit the result: generated files change, so
+  `whyor check` fails until then. Declarations and the JSON schema are unchanged.
+
+```sh
+go install github.com/Medzoner/whyor/cmd/whyor@v0.13.0
+go get github.com/Medzoner/whyor@v0.13.0
+whyor gen ./...
+go test ./...
+```
 
 ## [v0.12.1]
 
@@ -250,7 +284,8 @@ whyor gen ./...
 go test ./...
 ```
 
-[Unreleased]: https://github.com/Medzoner/whyor/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/Medzoner/whyor/compare/v0.13.0...HEAD
+[v0.13.0]: https://github.com/Medzoner/whyor/compare/v0.12.1...v0.13.0
 [v0.12.1]: https://github.com/Medzoner/whyor/compare/v0.12.0...v0.12.1
 [v0.12.0]: https://github.com/Medzoner/whyor/compare/v0.11.0...v0.12.0
 [v0.11.0]: https://github.com/Medzoner/whyor/compare/v0.10.0...v0.11.0

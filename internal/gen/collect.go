@@ -23,6 +23,7 @@ type binding struct {
 	fn       *types.Func
 	args     []types.Type
 	ins      []types.Type
+	variadic bool // fn's last input is passed as a slice...
 	res      results
 	target   types.Type
 	expr     string
@@ -175,6 +176,13 @@ func (c *collector) collectCall(v *ast.CallExpr, p *packages.Package, at token.P
 	case "Value":
 		return c.collectValue(targs, v, p, at)
 	}
+	return unsupportedCall(v, at)
+}
+
+func unsupportedCall(v *ast.CallExpr, at token.Position) error {
+	if id := functionIdent(v.Fun); id != nil && id.Name == "NewSet" {
+		return fmt.Errorf("%s: this set is declared with Wire; list its providers in a whyor.Set, or migrate its package", at)
+	}
 	return fmt.Errorf("%s: unsupported provider expression", at)
 }
 
@@ -273,8 +281,8 @@ func (c *collector) addFunc(fn *types.Func, info *types.Info, id *ast.Ident, at 
 		args = slices.Collect(instance.TypeArgs.Types())
 		sig = instance.Type.(*types.Signature)
 	}
-	if sig.Recv() != nil || sig.Variadic() {
-		return fmt.Errorf("%s: provider %s must be a plain, non-variadic function", at, fn.Name())
+	if sig.Recv() != nil {
+		return fmt.Errorf("%s: provider %s must be a plain function, not a method", at, fn.Name())
 	}
 	if fn.Pkg() != c.f.pkg.Types && !fn.Exported() {
 		return fmt.Errorf("%s: provider %s is not exported", at, fn.FullName())
@@ -283,7 +291,7 @@ func (c *collector) addFunc(fn *types.Func, info *types.Info, id *ast.Ident, at 
 	if err != nil {
 		return fmt.Errorf("%s: provider %s: %w", at, fn.Name(), err)
 	}
-	b := &binding{position: c.f.pkg.Fset.Position(fn.Pos()), out: res.out, fn: fn, args: args, res: res}
+	b := &binding{position: c.f.pkg.Fset.Position(fn.Pos()), out: res.out, fn: fn, args: args, variadic: sig.Variadic(), res: res}
 	for p := range sig.Params().Variables() {
 		b.ins = append(b.ins, p.Type())
 	}
@@ -298,6 +306,7 @@ func (f *file) valueExpr(x ast.Expr, p *packages.Package) (string, error) {
 		name string
 	}
 	var renamed []rename
+	declared := declaredNames(p.TypesInfo, x)
 	defer func() {
 		for _, r := range renamed {
 			r.id.Name = r.name
@@ -310,6 +319,9 @@ func (f *file) valueExpr(x ast.Expr, p *packages.Package) (string, error) {
 				if pn, ok := p.TypesInfo.Uses[id].(*types.PkgName); ok {
 					renamed = append(renamed, rename{id, id.Name})
 					id.Name = f.qual(pn.Imported())
+					if declared[id.Name] {
+						err = fmt.Errorf("%s: Value expression declares %s, which hides an import of the generated file; rename it", p.Fset.Position(v.Pos()), id.Name)
+					}
 					return false
 				}
 			}

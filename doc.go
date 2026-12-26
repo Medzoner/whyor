@@ -38,11 +38,12 @@
 //	whyor check ./...
 //
 // Commit generated files so normal builds need not run the generator. Current
-// releases require Go 1.27.1 or newer; the generator must be built with a Go
+// releases require Go 1.26 or newer; the generator must be built with a Go
 // version at least as recent as the target application's version.
 //
 // The CLI also supports dependency graph exports (tree, JSON, DOT and Mermaid),
-// unused-provider checks, a declaration skeleton and a polling watch mode.
+// unused-provider checks, a declaration skeleton, a polling watch mode, and the
+// conversion of Google Wire declarations with whyor migrate.
 //
 // # Declarations
 //

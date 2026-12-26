@@ -18,7 +18,8 @@ const usage = `usage:
   whyor check [packages]   exit 1 if generated files are stale
   whyor show  [-f tree|mermaid|dot|json] [packages]   print each injector's dependencies
   whyor unused [packages]  list providers no injector calls (exit 1 if any)
-  whyor init  [dir]        create a wire.go skeleton`
+  whyor init  [dir]        create a wire.go skeleton
+  whyor migrate [-w] [dir] convert Wire declarations (-w: write the changes)`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -50,6 +51,8 @@ func runWithWriters(args []string, out, diagnostic io.Writer) error {
 		return runShow(rest, out)
 	case "unused":
 		return runUnused(rest, out)
+	case "migrate":
+		return runMigrate(rest, out, diagnostic)
 	case "gen", "check":
 		return runGen(cmd, rest, out, diagnostic)
 	}

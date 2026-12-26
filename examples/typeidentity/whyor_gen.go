@@ -5,23 +5,23 @@
 package typeidentity
 
 func InitResult(p struct{ Value Number }) Result {
-	v1 := NewTransform()
-	v2 := NewOptions()
-	v3 := NewReader()
-	v4 := NewBox()
-	v5 := NewResult(v1, v2, v3, v4, p, v1)
-	return v5
+	transform := NewTransform()
+	options := NewOptions()
+	reader := NewReader()
+	box := NewBox()
+	result := NewResult(transform, options, reader, box, p, transform)
+	return result
 }
 
 func InitBox() (*Box[int], func()) {
-	v1 := NewBox()
-	return v1, func() {
-		v1.Close()
+	box := NewBox()
+	return box, func() {
+		box.Close()
 	}
 }
 
 func InitBoxes() []*Box[int] {
-	v1 := NewBox()
-	v2 := []*Box[Number]{v1}
-	return v2
+	box := NewBox()
+	boxs := []*Box[Number]{box}
+	return boxs
 }

@@ -5,13 +5,13 @@
 package main
 
 func InitApp(name string) (*App, func(), error) {
-	v1 := NewConfig(name)
-	v2, cleanup2, err := NewStore(v1)
+	config := NewConfig(name)
+	memoryStore, memoryStoreCleanup, err := NewStore(config)
 	if err != nil {
 		return nil, nil, err
 	}
-	v3 := NewApp(v2)
-	return v3, func() {
-		cleanup2()
+	app := NewApp(memoryStore)
+	return app, func() {
+		memoryStoreCleanup()
 	}, nil
 }
