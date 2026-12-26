@@ -8,69 +8,48 @@ Compile-time dependency injection for Go, inspired by Google Wire.
 
 [![CI](https://github.com/Medzoner/whyor/actions/workflows/ci.yml/badge.svg)](https://github.com/Medzoner/whyor/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Medzoner/whyor?color=14b8a6)](https://github.com/Medzoner/whyor/releases)
-[![Go](https://img.shields.io/badge/Go-1.27.1%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Go Reference](https://pkg.go.dev/badge/github.com/Medzoner/whyor.svg)](https://pkg.go.dev/github.com/Medzoner/whyor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **No runtime DI container · No reflection · Inspectable generated code**
 
-[Quick start](#quick-start) · [API docs](https://pkg.go.dev/github.com/Medzoner/whyor) · [CLI](#cli) · [Releases](https://github.com/Medzoner/whyor/releases) · [From Wire](docs/migrating-from-wire.md)
+[Quick start](#quick-start) · [Reference](docs/reference.md) · [From Wire](#coming-from-wire) · [Compare](docs/comparison.md) · [API docs](https://pkg.go.dev/github.com/Medzoner/whyor)
 
 </div>
 
 ![How whyor turns constructors and an injector into plain Go](docs/assets/how-it-works.svg)
-
-## See it work
-
-- **[Run the 60-second demo](docs/demo/README.md)** — constructors, generation,
-  graph inspection and a running application, with no external service.
-- **[See a small Wire migration](docs/wire-migration-example.md)** — the declaration
-  diff, unchanged constructors and exact migration commands.
-- **[Read the author's application migration notes](docs/case-study-medzoner-go.md)**
-  — what was tested, what failed and what is not a production claim.
-- **[Explore the roadmap](ROADMAP.md)** — v1.0 readiness and bounded first contributions.
 
 ## Why whyor?
 
 Your constructors already describe their dependencies. whyor connects them and
 writes the initialization code you would otherwise maintain by hand.
 
-- **Plain Go output.** Review, debug and commit the generated injector.
-- **Explicit dependencies.** Constructors stay ordinary functions, independent of the generator.
-- **Early feedback.** Generation rejects missing providers, duplicate bindings and dependency cycles.
-- **Less boilerplate.** Reusable sets, generic bindings, struct construction and field extraction.
-- **Beyond basic wiring.** Slice providers, automatic interface bindings, `Close()` cleanup and graph exports.
+- **Shutdown that reports errors.** Cleanups run in reverse order, receive your
+  shutdown context, and return joined errors. Failed startups roll back.
+- **Generated code you would sign.** Direct calls, meaningful names, no runtime
+  container and no reflection.
+- **Generics.** `NewRepository[User]` and `NewRepository[Order]` are two providers.
+- **Less ceremony.** `Many` collects implementations into a slice, `AutoBind`
+  binds unambiguous interfaces, `Closer` registers `Close()`.
+- **A graph you can read and process.** Tree, Mermaid, Graphviz and versioned JSON.
+- **Precise errors.** A missing provider shows the path that needs it, and often the fix.
 
-Google Wire was [archived in August 2025](https://github.com/google/wire).
-whyor explores a new API for the same compile-time approach; it is **not a
-drop-in replacement or an official continuation**. The project is pre-1.0:
-expect API changes and check the limitations below before migrating.
+The project is **pre-1.0**: expect API changes, and read the
+[limitations](docs/reference.md#current-limitations) before adopting it.
 
 ## Install
 
 ```sh
 go install github.com/Medzoner/whyor/cmd/whyor@latest
+go get github.com/Medzoner/whyor@latest   # in your application module
 ```
 
-In your application module:
-
-```sh
-go get github.com/Medzoner/whyor@latest
-```
-
-Current releases require **Go 1.27.1+**. Build the generator with a Go version
-at least as recent as your application's version. Add `$(go env GOPATH)/bin`
-to your `PATH` if `whyor` is not found, or use your configured `GOBIN`.
-
-Prebuilt binaries are available from [GitHub Releases](https://github.com/Medzoner/whyor/releases).
-Starting with v0.8.0, each release includes `SHA256SUMS` for verifying downloaded
-binaries. For reproducible installs, replace `@latest` with a specific tag.
-
-## Releases
-
-See [CHANGELOG.md](CHANGELOG.md) for changes and upgrade notes. Releases use
-version tags; a tag triggers validation, cross-platform builds and publication
-of binaries and checksums. Development commits on `main` are not releases.
+Requires **Go 1.26+**. Build the generator with a Go version at least as recent
+as your application's. To pin it per project, use
+[`go tool whyor`](docs/reference.md#pin-the-generator-in-your-module). Prebuilt
+binaries, checksums and provenance are on the
+[releases page](https://github.com/Medzoner/whyor/releases).
 
 ## Quick start
 
@@ -155,10 +134,10 @@ The generated **`whyor_gen.go`** contains regular constructor calls:
 package main
 
 func InitApp(name string) *App {
-	v1 := NewConfig(name)
-	v2 := NewStore(v1)
-	v3 := NewApp(v2)
-	return v3
+	config := NewConfig(name)
+	memoryStore := NewStore(config)
+	app := NewApp(memoryStore)
+	return app
 }
 ```
 
@@ -166,274 +145,56 @@ func InitApp(name string) *App {
 Keep constructors in files without the `whyor` build tag: the generator does
 not copy their definitions into the generated file.
 
-## API at a glance
+Next: the [60-second demo](docs/demo/README.md), or the
+[full reference](docs/reference.md) for sets, structs, generics, cleanup and the CLI.
 
-| Declaration | Purpose |
-|---|---|
-| `Build(...)` | Declare an injector with `panic(whyor.Build(...))`. |
-| `Set(...)` | Group providers and options into a reusable set. |
-| `Bind[I, T]()` | Supply interface `I` using a provider for concrete type `T`. |
-| `Value[T](v)` | Supply an expression as a dependency of type `T`. |
-| `Struct[T](fields...)` | Construct `T` and/or `*T` from field dependencies. |
-| `FieldsOf[T]("A", "B")` | Expose named fields of a provided struct or pointer. |
-| `Many[T](providers...)` | Construct a `[]T` from multiple providers. |
-| `AutoBind[T]()` | Select `T` for requested interfaces it implements, when unambiguous. |
-| `Closer[T]()` | Register `T.Close()` as cleanup for a provider without its own cleanup. |
-| `Cleanup` | A `func(context.Context) error` type for explicit, error-aware shutdown. |
-
-### Collect implementations into a slice
-
-```go
-whyor.Many[Handler](NewUsersHandler, NewOrdersHandler)
-// Provides []Handler in declaration order.
-```
-
-`Many` elements are not automatically registered as standalone dependencies.
-If another constructor needs `*UsersHandler`, register its provider outside
-`Many` too. A shared function provider is called once per injector.
-
-### Bind interfaces automatically
-
-```go
-whyor.Set(NewPostgres, whyor.AutoBind[*Postgres]())
-```
-
-The concrete type still needs a provider. Automatic binding succeeds only
-when exactly one registered `AutoBind` type implements the requested interface.
-Use explicit `Bind` declarations when you want to control the choice.
-
-### Instantiate generic providers
-
-Generic constructors are supported when every type argument is explicit:
-
-```go
-var Repositories = whyor.Set(
-	NewRepository[User],
-	NewRepository[Order],
-	NewPair[User, Order],
-)
-```
-
-The generator emits calls such as `NewRepository[User](...)`. Go checks the
-constraints; whyor resolves the instantiated constructor's dependencies.
-No type argument inference or automatic search for generic instantiations is performed.
-
-Each function instantiation is called once per injector. Different type
-arguments stay distinct, even when they produce the same result type. Use
-`Many` to collect such results; otherwise the usual duplicate-provider rule
-applies. Alias-equivalent arguments identify the same instantiation.
-
-### Construct structs and expose configuration fields
-
-```go
-whyor.Struct[Dependencies]()              // exported fields, except whyor:"-"
-whyor.Struct[Dependencies]("Store", "Log") // only the named fields
-whyor.FieldsOf[*Config]("Addr", "Port")   // provides the field types
-```
-
-`Struct[T]()` and `Struct[T]("*")` use the same default field selection.
-If both `T` and `*T` are requested, they are constructed independently.
-Fields exposed by `FieldsOf` must have distinct types, or they collide as providers.
-
-Types are matched using Go's identity rules, including aliases nested in
-signatures, structs and generic type arguments. Distinct defined types are
-not merged, even if their underlying types match.
-
-## Errors and cleanup
-
-Providers and injectors support these result shapes:
-
-```go
-T
-(T, error)
-(T, func())
-(T, func(), error)
-(T, whyor.Cleanup)
-(T, whyor.Cleanup, error)
-```
-
-If a reachable provider returns an error or cleanup, the injector must expose
-the corresponding result too. Cleanups run in **reverse acquisition order**:
-on success the caller receives a combined cleanup; on a provider error,
-previously acquired resources are released before returning.
-
-```go
-// Inside a function that returns an error:
-app, cleanup, err := InitApp("production")
-if err != nil {
-	return err
-}
-defer cleanup()
-_ = app // Use the initialized application.
-```
-
-See [examples/basic](examples/basic) for a complete cleanup-enabled injector.
-On error, each provider must release resources it acquired internally; the
-injector only calls cleanups returned by previously successful providers.
-
-For types that already have `Close()` or `Close() error`, add
-`whyor.Closer[*DB]()`. A provider's explicit cleanup takes precedence. With
-a legacy `func()` injector, errors returned by `Close()` are discarded; with
-`whyor.Cleanup`, they are aggregated. Cleanup functions should be non-nil on
-successful construction.
-
-### Shutdown with context and errors
+## Shut down cleanly
 
 ```go
 func InitApp(ctx context.Context) (*App, whyor.Cleanup, error) {
-	panic(whyor.Build(Providers, NewApp))
+	panic(whyor.Build(NewDB, whyor.Closer[*DB](), NewCache, NewApp))
 }
 ```
-
-After successful initialization, call the returned cleanup with your shutdown
-context, for example inside a function returning an error:
 
 ```go
 app, cleanup, err := InitApp(ctx)
 if err != nil {
-	return err
+	return err // resources acquired before the failure are already released
 }
-_ = app // Run the application before initiating shutdown.
-stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-defer cancel()
-return cleanup(stopCtx)
+// ... run app, then stop it with your own deadline:
+return cleanup(stopCtx) // errors.Is and errors.As see every failed cleanup
 ```
 
-- Providers may return `whyor.Cleanup`, another named function type with the same
-  underlying signature, or plain `func(context.Context) error`.
-- The injector must expose a context-aware cleanup if any reachable provider
-  requires one. Legacy `func()` providers can be combined with it unchanged.
-- Every acquired cleanup is called in reverse order, even after a cleanup error.
-  Errors are combined with `errors.Join`, preserving `errors.Is` / `errors.As`.
-- On successful initialization, your shutdown context is forwarded unchanged.
-- On failed initialization, cleanup errors are joined with the initialization
-  error. Rollback uses `context.WithoutCancel` on an injector context parameter,
-  preserving values but removing cancellation and deadlines. If there is no such
-  parameter, it uses `context.Background()`.
-- **Rollback has no generated deadline.** Cleanup implementations must bound
-  blocking operations themselves. Shutdown deadlines are cooperative: the
-  generator does not spawn goroutines or forcibly stop cleanup calls.
-- Cleanups are not made idempotent or concurrency-safe; the caller should invoke
-  the combined cleanup once.
+See [cleanup semantics](docs/reference.md#errors-and-cleanup) and the runnable
+[lifecycle example](examples/lifecycle).
 
-See [examples/lifecycle](examples/lifecycle) for mixed legacy/modern cleanup,
-`Close()` error aggregation and rollback tests.
+## Coming from Wire
 
-## CLI
-
-Package patterns default to `./...`.
-
-| Command | Use |
-|---|---|
-| `whyor gen ./...` | Write changed `whyor_gen.go` files. |
-| `whyor gen -w ./...` | Generate initially, then watch Go files under the current directory. |
-| `whyor check ./...` | Exit nonzero if generated code is stale or generation fails. |
-| `whyor unused ./...` | List function providers declared in injectors but never called by any analyzed injector; exit nonzero if found. |
-| `whyor show ./...` | Display dependency trees. |
-| `whyor show -f mermaid ./...` | Export Mermaid graphs. |
-| `whyor show -f dot ./...` | Export Graphviz graphs. |
-| `whyor show -f json ./...` | Export a versioned document containing all matching injectors. |
-| `whyor init ./internal/app` | Create a declaration skeleton without overwriting `wire.go`. |
-
-Options must precede package patterns: `gen -w` and `show -f FORMAT` are the
-supported option forms. Unknown, repeated or misplaced options and empty
-arguments are rejected before loading packages or writing files. `init` accepts
-at most one directory. To name a directory beginning with `-`, use `./-name`.
-Go tool flags such as `-tags` are not forwarded by the CLI.
-
-### Understand your dependency graph
-
-```text
-InitApp
-└── *App [NewApp]
-    └── Store [Bind]
-        └── *PG [NewPG]
-            └── *Config [NewConfig]
-                └── string [parameter dsn]
-```
-
-Repeated dependencies are marked `(*)` in the tree. Graph output is useful for
-code reviews and architecture documentation. With Graphviz installed:
+[Google Wire was archived in August 2025](https://github.com/google/wire).
+whyor converts its declarations, and those of `goforj/wire`:
 
 ```sh
-whyor show -f dot ./internal/app | dot -Tsvg > dependencies.svg
+whyor migrate        # dry run: lists changes and unsupported constructs
+whyor migrate -w     # apply, on a clean git tree
 ```
 
-### Integrate with your tools
+It rewrites sets, bindings, injectors and build tags, and moves helpers out of
+tagged files. The [migration guide](docs/migrating-from-wire.md) covers the
+remaining steps and behavior differences.
+
+**Should you switch?** If you want your Wire code to keep working unchanged,
+use the maintained fork [goforj/wire](https://github.com/goforj/wire). Choose
+whyor for lifecycle, generics, slices and graph exports. The
+[comparison](docs/comparison.md) covers both, Fx, manual wiring and measured
+generation times.
+
+## In CI
 
 ```sh
-whyor show -f json ./... > dependencies.json
-```
-
-The JSON document contains `version: 1` and a `graphs` array. Each graph has
-its package, injector, source position, root node ID, nodes and edges. Nodes
-identify their type and provider (or injector parameter); source positions
-are included where available. Edges point **from a consumer to its dependency**.
-Node IDs are local to each injector, not persistent identifiers across code changes.
-Positions use the paths reported by the Go loader, which can be absolute.
-
-An invalid injector returns an error rather than partial JSON. No matching
-injectors produces an empty `graphs` array.
-
-### Follow a failed resolution
-
-Errors include the path from the injector's result to the dependency that
-cannot be built, including provider and binding locations:
-
-```text
-wire.go:20:8: Init: no provider for *DB (needed by *Postgres)
-    dependency path:
-      *Server [NewServer] at providers.go:10:6
-      → *App [NewApp] at providers.go:9:6
-      → Store [Bind] at wire.go:20:50
-      → *Postgres [NewPostgres] at providers.go:8:6
-      → *DB
-```
-
-Ambiguous automatic bindings name the candidate types and suggest an explicit
-`Bind`, rather than reporting a misleading missing provider. Duplicate
-providers report both source positions.
-
-### Automate generation
-
-Place the directive in a file **without** the `whyor` tag:
-
-```go
-//go:generate whyor gen .
-```
-
-```sh
-go generate ./...
-```
-
-For CI, after installing the generator:
-
-```sh
+whyor check ./...    # generated files are up to date
+whyor unused ./...   # no provider is declared for nothing
 go test ./...
-whyor check ./...
-whyor unused ./...
 ```
-
-`check` verifies freshness; it does not replace compilation and tests.
-
-## Migrating from Wire
-
-The model is familiar; the declaration API is different.
-
-| Wire | whyor |
-|---|---|
-| `wire.NewSet(...)` | `whyor.Set(...)` |
-| `wire.Bind(new(Store), new(*PG))` | `whyor.Bind[Store, *PG]()` |
-| `wire.Struct(new(Deps), "*")` | `whyor.Struct[Deps]()` |
-| `wire.FieldsOf(new(*Config), "Addr")` | `whyor.FieldsOf[*Config]("Addr")` |
-| `//go:build wireinject` | `//go:build whyor` |
-| `wire_gen.go` | `whyor_gen.go` |
-
-whyor also offers `Many`, `AutoBind`, `Closer`, watch mode and Mermaid/Graphviz
-exports. It does not claim full compatibility with Wire.
-
-Read the [migration guide](docs/migrating-from-wire.md) for the checklist
-and behavior differences.
 
 ## Examples
 
@@ -449,37 +210,15 @@ and behavior differences.
 | [typeidentity](examples/typeidentity) | Nested aliases, equivalent interfaces, instantiated generic types and shared dependencies. |
 | [edge](examples/edge) | Import-name collisions, values and error-path cleanup. |
 
-## Current limitations
+## Project
 
-See [generation contracts and v1.0 readiness](docs/guarantees.md) for verified
-guarantees, output-file ownership and remaining stabilization work.
+- [Article: After Wire](https://www.medzoner.com/articles/after-wire-whyor), why this project exists
+- [Changelog](CHANGELOG.md), [roadmap](ROADMAP.md) and [v1.0 readiness](docs/v1-readiness.md)
+- [Generation contracts](docs/guarantees.md): what is guaranteed and tested
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
-- Providers must be plain, non-variadic functions. Generic providers require all type arguments to be supplied explicitly; methods are unsupported.
-- Injectors must be non-generic and non-variadic functions.
-- Injectors must contain the declaration `panic(whyor.Build(...))` as their only statement.
-- Injector parameters must not shadow predeclared Go identifiers such as `error`, `nil` or `new`.
-- Generated code calls providers; it does not copy helpers from tagged files.
-- `Many` does not accept nested `Many`, `Bind`, `AutoBind` or `Closer` declarations.
-- Dependency resolution is type-based: multiple providers of the same type conflict outside `Many`.
-- Watch mode polls every 500 ms under the current directory and excludes generated Go files, `vendor`, `testdata` and hidden directories.
-- Graph exports and diagnostics are evolving alongside the pre-1.0 API.
-
-## Contributing
-
-```sh
-git clone https://github.com/Medzoner/whyor.git
-cd whyor
-make install
-make check
-```
-
-Tests include versioned generated examples, invalid declaration fixtures,
-graph output assertions and reproducible randomized provider graphs.
-For a change to generation behavior, add an example or regression test and
-regenerate the expected output.
-
-Found a bug or have a proposal? [Open an issue](https://github.com/Medzoner/whyor/issues).
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for reproductions, tests and PR expectations.
+Tried whyor on a real project? [Tell us what blocked you](https://github.com/Medzoner/whyor/issues/new/choose).
+Failed migrations are the most useful reports.
 
 ## License
 

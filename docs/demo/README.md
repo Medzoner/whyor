@@ -12,7 +12,7 @@ The preview above is an SVG rendering of command output, not a video recording.
 
 ## Run it
 
-From a clone of the repository, with Go 1.27.1+:
+From a clone of the repository, with Go 1.26+:
 
 ```sh
 bash docs/demo/run.sh

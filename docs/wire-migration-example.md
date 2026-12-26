@@ -52,14 +52,13 @@ DI tool. Keep their implementations in ordinary, untagged files.
 
 ## Migration commands
 
-In an existing application module, after editing the declaration:
+In an existing application module, on a clean git tree:
 
 ```sh
-go install github.com/Medzoner/whyor/cmd/whyor@v0.11.0
-go get github.com/Medzoner/whyor@v0.11.0
-# Remove the obsolete Wire-generated file, not your constructor source files.
-# Example only: adjust this path to your application's composition package.
-rm path/to/composition/wire_gen.go
+go install github.com/Medzoner/whyor/cmd/whyor@latest
+whyor migrate       # review the plan
+whyor migrate -w    # rewrite declarations and remove wire_gen.go
+go get github.com/Medzoner/whyor@latest
 whyor gen ./...
 go mod tidy
 go test ./...
@@ -67,8 +66,8 @@ whyor check ./...
 ```
 
 Do not leave both generated injectors in the normal build. If Wire used to copy
-helpers from a tagged file, move those helpers to an untagged file first: whyor
-does not copy their definitions into its output.
+helpers from a tagged file, `migrate` moves them to an untagged file, because
+whyor does not copy their definitions into its output.
 
 ## What this example proves—and does not
 

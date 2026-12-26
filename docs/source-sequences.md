@@ -12,20 +12,20 @@ generated injector later, without a runtime DI container.
 ## 1. From the CLI to generated files
 
 Sources: [CLI dispatch](../cmd/whyor/main.go),
-[package loading and generation](../internal/gen/gen.go).
+[package loading](../internal/gen/load.go) and [generation](../internal/gen/gen.go).
 
 ```mermaid
 sequenceDiagram
     actor User
     participant CLI as runWithWriters / runGen
     participant Run as gen.Run
-    participant Load as load
+    participant Load as loadFast
     participant Go as go/packages
     participant Gen as generate
     participant Output as outputFile / readOutput
     User->>CLI: whyor gen ./...
     CLI->>Run: Run(".", patterns, true)
-    Run->>Load: load(dir, patterns)
+    Run->>Load: plan(loadFast, dir, patterns)
     Load->>Go: packages.Load with -tags=whyor
     Go-->>Load: typed packages and ASTs
     Load->>Load: Visit packages, check errors, indexVars
@@ -48,6 +48,10 @@ sequenceDiagram
     CLI->>User: writeLines(stdout, paths)
 ```
 
+- `loadFast` type-checks only the matching packages and the packages declaring
+  their sets. Other dependencies come from compiler export data. If anything
+  fails, `Run` repeats the plan with `load`, which reads every dependency from
+  source and reports exact positions. `show` and `unused` always use `load`.
 - `check` follows the same path with `write=false`. It does not write files and
   fails if any generated file is stale.
 - A generation/validation error prevents the write phase. An I/O error during
@@ -308,7 +312,7 @@ constructors or write generated output files. `show -f mermaid` exports a
 ## Suggested source-reading order
 
 1. [cmd/whyor/main.go](../cmd/whyor/main.go): dispatch and CLI error handling.
-2. [internal/gen/gen.go](../internal/gen/gen.go): package loading and orchestration.
+2. [internal/gen/load.go](../internal/gen/load.go) and [gen.go](../internal/gen/gen.go): package loading and orchestration.
 3. [internal/gen/collect.go](../internal/gen/collect.go): declarations into bindings.
 4. [internal/gen/emit.go](../internal/gen/emit.go): injector orchestration and rendering.
 5. [internal/gen/resolve.go](../internal/gen/resolve.go): recursive resolution and cleanup emission.

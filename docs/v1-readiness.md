@@ -23,10 +23,10 @@ watch loop, is not covered by those normal exit-code guarantees.
 ## Bounded support, not support for every Go program
 
 - Proposed initial toolchain baseline: the Go version declared in `go.mod`.
-  The existing documentation says Go 1.27.1+; broader compatibility still needs
-  evidence and a policy for future minimum-version changes.
-- Native CI is configured for Linux, macOS and Windows. It uses the toolchain
-  from `go.mod`; this is an OS matrix, not a multi-version Go matrix.
+  CI tests Go 1.26 and 1.27 on Linux, matching the releases supported by the Go
+  team. The policy for future minimum-version changes still needs approval.
+- Native CI is configured for Linux, macOS and Windows. macOS and
+  Windows run the latest Go only.
 - The Windows symlink rejection test currently skips because creation needs
   extra privileges. Do not describe Windows symlink behavior as tested by it.
 - The loader uses `-tags=whyor` and the current build environment. The CLI does

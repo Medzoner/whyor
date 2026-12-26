@@ -13,11 +13,11 @@ tmp=$(cd "$tmp" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/app"
 
-printf 'Preparing the demo from this checkout (Go 1.27.1+ required)...\n'
+printf 'Preparing the demo from this checkout (Go 1.26+ required)...\n'
 go -C "$root" build -o "$tmp/whyor" ./cmd/whyor
 cp "$root/examples/showcase/"{app.go,wire.go,main.go,app_test.go} "$tmp/app/"
 go -C "$tmp/app" mod init example.com/whyor-demo
-go -C "$tmp/app" mod edit -go=1.27.1 \
+go -C "$tmp/app" mod edit -go=1.26.0 \
   -require=github.com/Medzoner/whyor@v0.11.0 \
   -replace="github.com/Medzoner/whyor=$root"
 

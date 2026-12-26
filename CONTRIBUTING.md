@@ -19,9 +19,9 @@ private application dump. Remove secrets, credentials and personal data.
 
 ## Development
 
-Go 1.27.1+ is required for the current release.
+Go 1.26+ is required for the current release.
 
-`make check` also requires golangci-lint v2.13.2 (or a compatible version built
+`make check` also requires golangci-lint v2.16.0 (or a compatible version built
 with Go 1.27+). The configuration checks returned errors, including blank
 assignments, wrapping and error comparisons, plus the wider default-quality set
 (complexity, security, context and formatting linters; `gofumpt`/`gci` for
@@ -34,7 +34,7 @@ Test files are exempt from complexity and duplication linters. Run
 `make lint-fix` to apply the formatters.
 
 ```sh
-go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 ```
 
 ```sh
