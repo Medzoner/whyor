@@ -5,10 +5,10 @@
 package structs
 
 func InitServer() *Server {
-	v1 := NewConfig()
-	v2 := v1.Addr
-	v3 := v1.Port
-	v4 := &Deps{Cfg: v1}
-	v5 := NewServer(v2, v3, v4)
-	return v5
+	config := NewConfig()
+	addr := config.Addr
+	port := config.Port
+	deps := &Deps{Cfg: config}
+	server := NewServer(addr, port, deps)
+	return server
 }

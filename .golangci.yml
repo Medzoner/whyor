@@ -33,6 +33,11 @@ linters:
         linters:
           - gosec
         text: 'G304'
+      # migrate reads the Go files of the directory the user asks to convert.
+      - path: 'internal/migrate/migrate\.go'
+        linters:
+          - gosec
+        text: 'G304'
       - path: 'cmd/whyor/init\.go'
         linters:
           - gosec

@@ -23,6 +23,7 @@ type binding struct {
 	fn       *types.Func
 	args     []types.Type
 	ins      []types.Type
+	variadic bool // fn's last input is passed as a slice...
 	res      results
 	target   types.Type
 	expr     string
@@ -273,8 +274,8 @@ func (c *collector) addFunc(fn *types.Func, info *types.Info, id *ast.Ident, at 
 		args = slices.Collect(instance.TypeArgs.Types())
 		sig = instance.Type.(*types.Signature)
 	}
-	if sig.Recv() != nil || sig.Variadic() {
-		return fmt.Errorf("%s: provider %s must be a plain, non-variadic function", at, fn.Name())
+	if sig.Recv() != nil {
+		return fmt.Errorf("%s: provider %s must be a plain function, not a method", at, fn.Name())
 	}
 	if fn.Pkg() != c.f.pkg.Types && !fn.Exported() {
 		return fmt.Errorf("%s: provider %s is not exported", at, fn.FullName())
@@ -283,7 +284,7 @@ func (c *collector) addFunc(fn *types.Func, info *types.Info, id *ast.Ident, at 
 	if err != nil {
 		return fmt.Errorf("%s: provider %s: %w", at, fn.Name(), err)
 	}
-	b := &binding{position: c.f.pkg.Fset.Position(fn.Pos()), out: res.out, fn: fn, args: args, res: res}
+	b := &binding{position: c.f.pkg.Fset.Position(fn.Pos()), out: res.out, fn: fn, args: args, variadic: sig.Variadic(), res: res}
 	for p := range sig.Params().Variables() {
 		b.ins = append(b.ins, p.Type())
 	}

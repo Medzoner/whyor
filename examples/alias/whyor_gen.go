@@ -5,7 +5,7 @@
 package alias
 
 func InitRepo() *Repo {
-	v1 := NewDB()
-	v2 := NewRepo(v1)
-	return v2
+	db := NewDB()
+	repo := NewRepo(db)
+	return repo
 }

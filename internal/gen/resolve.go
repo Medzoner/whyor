@@ -22,7 +22,6 @@ type resolver struct {
 	autos       []types.Type
 	closers     map[typeID]bool
 	fns         map[providerKey]string // provider instantiation -> variable
-	n           int
 	initContext string
 	names       map[string]bool
 	errName     string
@@ -159,7 +158,7 @@ func (r *resolver) emitMany(b *binding) (string, error) {
 		}
 		vs[i] = v
 	}
-	v := r.next()
+	v := r.valueName(b)
 	fmt.Fprintf(&r.lines, "\t%s := %s{%s}\n", v, r.f.typ(b.out), strings.Join(vs, ", "))
 	return v, nil
 }
@@ -169,7 +168,7 @@ func (r *resolver) emitField(b *binding) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	v := r.next()
+	v := r.valueName(b)
 	fmt.Fprintf(&r.lines, "\t%s := %s.%s\n", v, src, b.field)
 	return v, nil
 }
@@ -187,13 +186,13 @@ func (r *resolver) emitStructLit(b *binding) (string, error) {
 	if b.ptr {
 		lit, typ = "&", b.out.(*types.Pointer).Elem()
 	}
-	v := r.next()
+	v := r.valueName(b)
 	fmt.Fprintf(&r.lines, "\t%s := %s%s{%s}\n", v, lit, r.f.typ(typ), strings.Join(parts, ", "))
 	return v, nil
 }
 
 func (r *resolver) emitValue(b *binding) (string, error) {
-	v := r.next()
+	v := r.valueName(b)
 	fmt.Fprintf(&r.lines, "\tvar %s %s = %s\n", v, r.f.typ(b.out), b.expr)
 	return v, nil
 }
@@ -256,17 +255,21 @@ func (r *resolver) checkCallSignature(b *binding) error {
 // writeCall emits the call statement and, when the provider returns an error,
 // its guarded failure return. It returns the value and cleanup local names.
 func (r *resolver) writeCall(b *binding, args []string) (value, cleanup string) {
-	value = r.next()
+	value = r.valueName(b)
 	lhs := []string{value}
 	if b.res.cleanup {
-		cleanup = r.localName(fmt.Sprintf("cleanup%d", r.n))
+		cleanup = r.localName(fmt.Sprintf("%sCleanup", value))
 		lhs = append(lhs, cleanup)
 	}
 	if b.res.err {
 		lhs = append(lhs, r.errName)
 	}
+	spread := ""
+	if b.variadic {
+		spread = "..."
+	}
 	callee := r.f.callName(b)
-	fmt.Fprintf(&r.lines, "\t%s := %s(%s)\n", strings.Join(lhs, ", "), callee, strings.Join(args, ", "))
+	fmt.Fprintf(&r.lines, "\t%s := %s(%s%s)\n", strings.Join(lhs, ", "), callee, strings.Join(args, ", "), spread)
 	if b.res.err {
 		fmt.Fprintf(&r.lines, "\tif %s != nil {\n%s\t\treturn %s\n\t}\n", r.errName, r.cleanupCalls("\t\t", r.failureContext()), r.failReturn())
 	}
@@ -280,17 +283,6 @@ func (r *resolver) registerCloser(b *binding, v string) error {
 	}
 	r.cleanups = append(r.cleanups, cleanupCall{name: v + ".Close", err: strings.HasPrefix(stmt, "_ = ")})
 	return nil
-}
-
-func (r *resolver) next() string {
-	for {
-		r.n++
-		name := fmt.Sprintf("v%d", r.n)
-		if !r.nameTaken(name) {
-			r.names[name] = true
-			return name
-		}
-	}
 }
 
 // cleanupCalls calls the cleanups acquired so far, in reverse order.
@@ -353,9 +345,6 @@ func (r *resolver) failureContext() string {
 }
 
 func (r *resolver) standardPackage(path string) string {
-	if pkg, ok := r.f.pkg.Imports[path]; ok {
-		return r.f.qual(pkg.Types)
-	}
 	return r.f.qual(types.NewPackage(path, path))
 }
 

@@ -5,28 +5,29 @@
 package edge
 
 import (
-	log "github.com/Medzoner/whyor/examples/edge/a/log"
+	"time"
+
+	"github.com/Medzoner/whyor/examples/edge/a/log"
 	log2 "github.com/Medzoner/whyor/examples/edge/b/log"
-	time "time"
 )
 
 func InitOut() (Out, func(), error) {
-	var v1 time.Duration = 5 * time.Second
-	var v2 string = "edge"
-	v3 := log.New()
-	v4 := log2.New()
-	v5, cleanup5 := NewR1()
-	v6, cleanup6 := NewR2(v5)
-	v7, cleanup7, err := NewR3(v6)
+	var duration time.Duration = 5 * time.Second
+	var value string = "edge"
+	t := log.New()
+	t2 := log2.New()
+	r1, r1Cleanup := NewR1()
+	r2, r2Cleanup := NewR2(r1)
+	r3, r3Cleanup, err := NewR3(r2)
 	if err != nil {
-		cleanup6()
-		cleanup5()
-		return *new(Out), nil, err
+		r2Cleanup()
+		r1Cleanup()
+		return Out{}, nil, err
 	}
-	v8 := NewOut(v1, v2, v3, v4, v7)
-	return v8, func() {
-		cleanup7()
-		cleanup6()
-		cleanup5()
+	out := NewOut(duration, value, t, t2, r3)
+	return out, func() {
+		r3Cleanup()
+		r2Cleanup()
+		r1Cleanup()
 	}, nil
 }

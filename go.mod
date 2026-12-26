@@ -1,6 +1,8 @@
 module github.com/Medzoner/whyor
 
-go 1.27.1
+go 1.26.0
+
+toolchain go1.27.5
 
 require golang.org/x/tools v0.51.0
 

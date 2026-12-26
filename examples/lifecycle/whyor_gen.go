@@ -5,57 +5,58 @@
 package lifecycle
 
 import (
-	context "context"
-	errors "errors"
-	whyor "github.com/Medzoner/whyor"
+	"context"
+	"errors"
+
+	"github.com/Medzoner/whyor"
 )
 
 func InitApp(ctx context.Context, events *Events) (*App, whyor.Cleanup, error) {
-	v1, cleanup1 := NewLegacy(events)
-	v2, cleanup2 := NewCache(ctx, v1, events)
-	v3 := NewSocket(v2, events)
-	v4, err := NewApp(v1, v2, v3, events)
+	legacy, legacyCleanup := NewLegacy(events)
+	cache, cacheCleanup := NewCache(ctx, legacy, events)
+	socket := NewSocket(cache, events)
+	app, err := NewApp(legacy, cache, socket, events)
 	if err != nil {
-		err = errors.Join(err, v3.Close())
-		err = errors.Join(err, cleanup2(context.WithoutCancel(ctx)))
-		cleanup1()
+		err = errors.Join(err, socket.Close())
+		err = errors.Join(err, cacheCleanup(context.WithoutCancel(ctx)))
+		legacyCleanup()
 		return nil, nil, err
 	}
-	return v4, func(_cleanupCtx context.Context) error {
+	return app, func(_cleanupCtx context.Context) error {
 		var err error
-		err = errors.Join(err, v3.Close())
-		err = errors.Join(err, cleanup2(_cleanupCtx))
-		cleanup1()
+		err = errors.Join(err, socket.Close())
+		err = errors.Join(err, cacheCleanup(_cleanupCtx))
+		legacyCleanup()
 		return err
 	}, nil
 }
 
 func InitDetached(events *Events) (*App, func(context.Context) error, error) {
-	v1, cleanup1 := NewDetached(events)
-	v2, err := NewFailed(v1)
+	cache, cacheCleanup := NewDetached(events)
+	app, err := NewFailed(cache)
 	if err != nil {
-		err = errors.Join(err, cleanup1(context.Background()))
+		err = errors.Join(err, cacheCleanup(context.Background()))
 		return nil, nil, err
 	}
-	return v2, func(_cleanupCtx context.Context) error {
+	return app, func(_cleanupCtx context.Context) error {
 		var err error
-		err = errors.Join(err, cleanup1(_cleanupCtx))
+		err = errors.Join(err, cacheCleanup(_cleanupCtx))
 		return err
 	}, nil
 }
 
 func InitLegacy(events *Events) (*Legacy, whyor.Cleanup) {
-	v1, cleanup1 := NewLegacy(events)
-	return v1, func(_cleanupCtx context.Context) error {
+	legacy, legacyCleanup := NewLegacy(events)
+	return legacy, func(_cleanupCtx context.Context) error {
 		var err error
-		cleanup1()
+		legacyCleanup()
 		return err
 	}
 }
 
 func InitEmpty() (*App, whyor.Cleanup) {
-	var v1 *App = &App{}
-	return v1, func(_cleanupCtx context.Context) error {
+	var app *App = &App{}
+	return app, func(_cleanupCtx context.Context) error {
 		var err error
 		return err
 	}

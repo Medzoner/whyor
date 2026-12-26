@@ -20,9 +20,12 @@ func validateArgs(command string, args []string) error {
 		if err != nil {
 			return err
 		}
-	case "gen":
+	case "gen", "migrate":
 		if len(args) > 0 && args[0] == "-w" {
 			args = args[1:]
+		}
+		if command == "migrate" && len(args) > 1 {
+			return fmt.Errorf("migrate accepts at most one directory")
 		}
 	case "check", "unused":
 	default:

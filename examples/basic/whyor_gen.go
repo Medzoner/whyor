@@ -5,13 +5,13 @@
 package basic
 
 func InitApp(dsn string) (*App, func(), error) {
-	v1 := NewConfig(dsn)
-	v2, cleanup2, err := NewPG(v1)
+	config := NewConfig(dsn)
+	pg, pgCleanup, err := NewPG(config)
 	if err != nil {
 		return nil, nil, err
 	}
-	v3 := NewApp(v2)
-	return v3, func() {
-		cleanup2()
+	app := NewApp(pg)
+	return app, func() {
+		pgCleanup()
 	}, nil
 }
