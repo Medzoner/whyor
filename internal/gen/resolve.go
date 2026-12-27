@@ -98,10 +98,21 @@ func (r *resolver) hint(t types.Type) string {
 			return fmt.Sprintf("a provider for %s exists, but not for %s", r.f.typ(o), r.f.typ(t))
 		}
 		if p, ok := types.Unalias(t).(*types.Pointer); ok && types.Identical(p.Elem(), o) {
-			return fmt.Sprintf("a provider for %s exists, but not for %s", r.f.typ(o), r.f.typ(t))
+			return r.pointerHint(t, b)
 		}
 	}
 	return ""
+}
+
+// pointerHint explains why an available value provider does not satisfy a pointer request.
+func (r *resolver) pointerHint(t types.Type, b *binding) string {
+	out, want := r.f.typ(b.out), r.f.typ(t)
+	if b.field == "" {
+		return fmt.Sprintf("a provider for %s exists, but not for %s", out, want)
+	}
+	return fmt.Sprintf("whyor.FieldsOf[%s](%q) provides %s, not %s; "+
+		"unlike Wire's pointer-to-struct FieldsOf, whyor provides only the field value; add an explicit provider for %s",
+		r.f.typ(b.ins[0]), b.field, out, want, want)
 }
 
 // autoBind finds the single AutoBind type implementing interface t.
