@@ -56,6 +56,9 @@ func TestOutputRejectsSymlinks(t *testing.T) {
 	if _, err := readOutput(path); err == nil {
 		t.Fatal("must reject symlinks even when target has a generated header")
 	}
+	if owned, err := orphanOutput(path); owned || err != nil {
+		t.Fatalf("symlink must not be reported as an owned orphan: %v, %v", owned, err)
+	}
 }
 
 func TestOutputReplacement(t *testing.T) {
@@ -112,7 +115,7 @@ func TestGenerationValidatesAllPackagesBeforeWriting(t *testing.T) {
 	}
 }
 
-func TestRemovingInjectorDoesNotDeleteOrReportOrphanOutput(t *testing.T) {
+func TestRemovingInjectorReportsButDoesNotDeleteOrphanOutput(t *testing.T) {
 	dir, err := os.MkdirTemp("testdata", "orphan-")
 	if err != nil {
 		t.Fatal(err)
@@ -143,12 +146,27 @@ func TestRemovingInjectorDoesNotDeleteOrReportOrphanOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, write := range []bool{false, true} {
-		if paths, err := Run("../..", patterns, write); err != nil || len(paths) != 0 {
+		paths, err := Run("../..", patterns, write)
+		want := 1
+		if write {
+			want = 0
+		}
+		if err != nil || len(paths) != want || (!write && filepath.Base(paths[0]) != genFile) {
 			t.Fatalf("write=%v: paths=%v, error=%v", write, paths, err)
 		}
 		after, err := os.ReadFile(filepath.Join(dir, genFile))
 		if err != nil || !bytes.Equal(before, after) {
 			t.Fatalf("orphan output was changed: %v", err)
 		}
+	}
+}
+
+func TestCheckIgnoresUnownedOutput(t *testing.T) {
+	pattern, _ := fixture(t, map[string]string{
+		"app.go": "package x\n",
+		genFile:  "package x\nvar Manual = 1\n",
+	})
+	if paths, err := Run("../..", []string{pattern}, false); err != nil || len(paths) != 0 {
+		t.Fatalf("manual output must be ignored: %v, %v", paths, err)
 	}
 }

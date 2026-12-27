@@ -164,7 +164,7 @@ Package patterns default to `./...`.
 |---|---|
 | `whyor gen ./...` | Write changed `whyor_gen.go` files. |
 | `whyor gen -w ./...` | Generate initially, then watch Go files under the current directory. |
-| `whyor check ./...` | Exit nonzero if generated code is stale or generation fails. |
+| `whyor check ./...` | Exit nonzero if generated code is stale, owned output is orphaned, or generation fails. |
 | `whyor unused ./...` | List function providers declared in injectors but never called by any analyzed injector; exit nonzero if found. |
 | `whyor show ./...` | Display dependency trees. |
 | `whyor show -f mermaid ./...` | Export Mermaid graphs. |

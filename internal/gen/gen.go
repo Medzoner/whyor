@@ -24,13 +24,14 @@ const (
 
 // Run loads the packages matching patterns (with the "whyor" build tag) and
 // generates their injectors. It returns the files that are new or changed;
-// they are written to disk only if write is true.
+// they are written to disk only if write is true. In check mode it also
+// reports owned outputs in matching packages without any injectors.
 func Run(dir string, patterns []string, write bool) ([]string, error) {
-	outputs, err := plan(loadFast, dir, patterns)
+	outputs, err := plan(loadFast, dir, patterns, !write)
 	if err != nil {
 		// Export data lacks exact columns and some source diagnostics. A full
 		// source load decides whether this is an error, and reports it precisely.
-		outputs, err = plan(load, dir, patterns)
+		outputs, err = plan(load, dir, patterns, !write)
 	}
 	if err != nil {
 		return nil, err
@@ -51,8 +52,9 @@ func Run(dir string, patterns []string, write bool) ([]string, error) {
 	return changed, nil
 }
 
-// plan returns the outputs that differ from disk, without writing them.
-func plan(loader loader, dir string, patterns []string) ([]outputFile, error) {
+// plan returns the outputs that differ from disk and, optionally, owned
+// orphans, without writing them.
+func plan(loader loader, dir string, patterns []string, checkOrphans bool) ([]outputFile, error) {
 	pkgs, decls, err := loader(dir, patterns)
 	if err != nil {
 		return nil, err
@@ -63,10 +65,20 @@ func plan(loader loader, dir string, patterns []string) ([]outputFile, error) {
 		if err != nil {
 			return nil, err
 		}
-		if src == nil {
+		if len(pkg.Syntax) == 0 || (src == nil && !checkOrphans) {
 			continue
 		}
 		out := filepath.Join(filepath.Dir(pkg.Fset.Position(pkg.Syntax[0].Pos()).Filename), genFile)
+		if src == nil {
+			owned, err := orphanOutput(out)
+			if err != nil {
+				return nil, err
+			}
+			if owned {
+				outputs = append(outputs, outputFile{path: out})
+			}
+			continue
+		}
 		old, err := readOutput(out)
 		if err != nil {
 			return nil, err

@@ -44,7 +44,7 @@ func goTest(t *testing.T, pattern string) {
 
 // Run hides a failing fast load behind the source load, so test it directly.
 func TestFastLoadGeneratesExamples(t *testing.T) {
-	outputs, err := plan(loadFast, "../..", []string{"./examples/..."})
+	outputs, err := plan(loadFast, "../..", []string{"./examples/..."}, false)
 	if err != nil || len(outputs) != 0 {
 		t.Fatalf("stale outputs=%v err=%v", outputs, err)
 	}
@@ -68,11 +68,11 @@ func TestFastLoadFollowsSetsAcrossPackages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fast, err := plan(loadFast, "../..", []string{root})
+	fast, err := plan(loadFast, "../..", []string{root}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	full, err := plan(load, "../..", []string{root})
+	full, err := plan(load, "../..", []string{root}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
