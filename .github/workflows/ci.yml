@@ -54,5 +54,7 @@ jobs:
         with:
           version: v2.16.0
           args: -c .golangci.yml --timeout=5m
+      - name: Relative Markdown links
+        run: go run ./scripts/linkcheck .
       - name: Known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
