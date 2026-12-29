@@ -6,6 +6,8 @@ whyor is pre-1.0; review release notes before upgrading.
 
 ## [Unreleased]
 
+## [v0.14.0]
+
 ### Changed
 
 - **`whyor check` reports orphaned `whyor_gen.go` files** and exits 1 when a
@@ -18,6 +20,13 @@ whyor is pre-1.0; review release notes before upgrading.
 
 - CI running `whyor check` can start failing on leftover generated files.
   Remove the listed files, then run your tests.
+- Declarations, generated output and the JSON schema are unchanged.
+
+```sh
+go install github.com/Medzoner/whyor/cmd/whyor@v0.14.0
+go get github.com/Medzoner/whyor@v0.14.0
+whyor check ./...
+```
 
 ## [v0.13.0]
 
@@ -297,7 +306,8 @@ whyor gen ./...
 go test ./...
 ```
 
-[Unreleased]: https://github.com/Medzoner/whyor/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/Medzoner/whyor/compare/v0.14.0...HEAD
+[v0.14.0]: https://github.com/Medzoner/whyor/compare/v0.13.0...v0.14.0
 [v0.13.0]: https://github.com/Medzoner/whyor/compare/v0.12.1...v0.13.0
 [v0.12.1]: https://github.com/Medzoner/whyor/compare/v0.12.0...v0.12.1
 [v0.12.0]: https://github.com/Medzoner/whyor/compare/v0.11.0...v0.12.0
