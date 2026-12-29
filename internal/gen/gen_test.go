@@ -49,6 +49,7 @@ func TestErrors(t *testing.T) {
 		"many":              "not assignable",
 		"hint":              "hint: *A implements I: add whyor.Bind[I, *A]()",
 		"hintptr":           "a provider for A exists, but not for *A",
+		"hintfieldsptr":     `hint: whyor.FieldsOf[*Config]("F") provides Field, not *Field; unlike Wire's pointer-to-struct FieldsOf, whyor provides only the field value; add an explicit provider for *Field`,
 		"notstruct":         "is not a struct",
 		"structfield":       "has no exported field Nope",
 		"dup":               "(NewA, NewA2)",
