@@ -40,9 +40,10 @@ watch loop, is not covered by those normal exit-code guarantees.
 
 Do not automatically delete files when an injector disappears. Users remove
 obsolete generated files explicitly and run compilation and tests together
-with `whyor check`. A passing freshness check alone does not prove that no
-orphaned outputs remain. Automatic deletion is not required for v1 provided
-this limitation remains documented and covered by regression tests.
+with `whyor check`, which reports owned orphan outputs in matching packages.
+A passing freshness check does not cover packages excluded by the chosen
+patterns or build constraints. Automatic deletion is not required for v1
+provided this limitation remains documented and covered by regression tests.
 
 ## Evidence and remaining gates
 
@@ -54,7 +55,7 @@ this limitation remains documented and covered by regression tests.
 | Imported sets and tagged helpers | Generic imported providers have existing tests. That is not complete source-reference validation. | Test imported sets, aliases, unexported references and helpers available only under tags. |
 | Build variants | Existing tests reject untagged injectors. | Decide and test custom tags and platform-specific declarations. |
 | Identifier shadowing | Parameter-shadowing regression exists. | Audit package-level names and other source expressions. |
-| Orphan outputs | `TestRemovingInjectorDoesNotDeleteOrReportOrphanOutput` verifies manual removal is required, in both check and write modes. | Approve the documented manual-removal policy. |
+| Orphan outputs | `TestRemovingInjectorReportsButDoesNotDeleteOrphanOutput` verifies check reports the orphan and neither mode changes it. | Approve the documented manual-removal policy. |
 | Compatibility | Proposed boundary above. | Approve API, JSON, CLI and minimum-Go policies. |
 | Real consumer | `medzoner-go` was previously observed on whyor v0.7.1. | Recheck its current dependency, migrate on a separate branch, regenerate and run its tests before RC approval. |
 

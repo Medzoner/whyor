@@ -48,3 +48,23 @@ func (o outputFile) write() error {
 	}
 	return nil
 }
+
+// orphanOutput identifies an owned regular file without treating a manual file
+// or symbolic link as generated output. It never changes the filesystem.
+func orphanOutput(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("inspect possible orphan output %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return false, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false, fmt.Errorf("read possible orphan output %s: %w", path, err)
+	}
+	return bytes.HasPrefix(data, []byte(generatedHeader+"\n")), nil
+}

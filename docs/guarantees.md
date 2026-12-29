@@ -41,7 +41,8 @@ that the pre-1.0 API is frozen or every valid Go program is supported.
   after another file was replaced. Concurrent writers/external file changes are
   not coordinated; output checks do not provide a security sandbox.
 - Removing an injector does not automatically remove its former output. Remove
-  obsolete generated files explicitly and run compilation/tests alongside check.
+  obsolete generated files explicitly. Check reports owned orphan outputs in
+  matching packages; run compilation/tests alongside check.
 
 ## Lifecycle
 
@@ -74,7 +75,7 @@ complete merely because a CI matrix or additional tests have been added.
 - Define behavior for custom build tags and platform-specific injector variants.
 - Complete validation of source-level references in imported sets and helpers
   declared only in tagged files.
-- Decide how obsolete outputs should be detected and removed safely.
+- Decide whether further obsolete-output detection or removal tooling is needed.
 - Complete CLI argument validation and reproducible generation-order guarantees.
 - Decide which diagnostics and graph formats are compatibility commitments;
   generated local names and human-readable error text are not stable interfaces.
