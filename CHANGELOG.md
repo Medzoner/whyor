@@ -6,6 +6,19 @@ whyor is pre-1.0; review release notes before upgrading.
 
 ## [Unreleased]
 
+### Changed
+
+- **`whyor check` reports orphaned `whyor_gen.go` files** and exits 1 when a
+  matching package has generated output but no injector left. Nothing is
+  deleted. Files without the whyor header are ignored. Thanks to @Hiue259 (#12).
+- The error for a missing `*F` explains that `FieldsOf` provides `F` only,
+  unlike Wire. Thanks to @Hiue259 (#10).
+
+### Upgrade notes
+
+- CI running `whyor check` can start failing on leftover generated files.
+  Remove the listed files, then run your tests.
+
 ## [v0.13.0]
 
 ### Added
