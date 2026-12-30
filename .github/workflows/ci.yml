@@ -54,5 +54,10 @@ jobs:
         with:
           version: v2.16.0
           args: -c .golangci.yml --timeout=5m
+      - name: Compile code and tests for macOS
+        env:
+          GOOS: darwin
+          GOARCH: arm64
+        run: go vet ./...
       - name: Known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
